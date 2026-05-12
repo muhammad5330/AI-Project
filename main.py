@@ -113,6 +113,7 @@ def main():
     # MODULE 5a – Demand Forecasting (before deliveries so demand
     #             can influence assignment priorities)
     # ──────────────────────────────────────────────────────────
+    ml_results = {}
     if not args.no_ml:
         print(f"\n{sep2}")
         print("  MODULE 5A: Demand Forecasting (pre-simulation)")
@@ -147,21 +148,28 @@ def main():
         print("  MODULE 5B: Anomaly Detection (post-simulation)")
         print(f"{sep2}\n")
         try:
-            from ml_pipeline import (
-                generate_flight_log, train_anomaly_classifiers,
-                classify_drone_telemetry, CLASS_NAMES,
-            )
-            flight_log  = generate_flight_log(n_records=1500)
-            best_clf, clf_features, _ = train_anomaly_classifiers(flight_log)
+            from ml_pipeline import classify_drone_telemetry
 
-            # Classify each drone's final telemetry snapshot
-            print("\n  Live drone telemetry classification:")
+            # Reuse the classifier already trained in Module 5A — no redundant retraining
+            best_clf     = ml_results["best_classifier"]
+            clf_features = ml_results["classifier_features"]
+
+            # Classify each drone using telemetry features that reflect
+            # the worst event recorded during the simulation (had_anomaly flag)
+            print("  Live drone telemetry classification:")
             for drone in drones:
-                drop_rate   = max(0, 100 - drone.battery) / max(20, 1) * 3.5
-                speed       = 12.0 if drone.status == "Idle" else 10.0
-                alt_change  = 30.0 if drone.status == "Anomaly" else 2.0
-                route_dev   = 5.0  if drone.status in ("Anomaly", "Rerouting") else 0.5
-                speed_chg   = 12.0 if drone.status == "Anomaly" else 1.0
+                if drone.had_anomaly:
+                    # Reconstruct the anomalous reading at the fault moment
+                    drop_rate  = 28.0   # sudden high battery drain (>15 threshold)
+                    alt_change = 2.0
+                    route_dev  = 0.5
+                    speed_chg  = 1.0
+                else:
+                    drop_rate  = 3.5    # nominal drain per step
+                    alt_change = 2.0
+                    route_dev  = 5.0 if drone.status == "Rerouting" else 0.5
+                    speed_chg  = 1.0
+                speed = 12.0 if drone.status == "Idle" else 10.0
 
                 record = {
                     "battery_drop":    drop_rate,
@@ -171,7 +179,7 @@ def main():
                     "speed_change":    speed_chg,
                 }
                 label = classify_drone_telemetry(best_clf, clf_features, record)
-                print(f"    {drone.drone_id} ({drone.status:<12}) → {label}")
+                print(f"    {drone.drone_id} ({drone.status:<12}) -> {label}")
         except Exception as e:
             print(f"  [WARN] Anomaly detection error: {e}")
     else:

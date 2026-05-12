@@ -199,10 +199,10 @@ def run_validation(grid, label: str = ""):
     all_errors = r1 + r2 + r3 + r4
 
     rules = {
-        "R1 – Industrial safety    ": r1,
-        "R2 – Residential coverage ": r2,
-        "R3 – Hub charging         ": r3,
-        "R4 – Medical access       ": r4,
+        "R1 - Industrial safety    ": r1,
+        "R2 - Residential coverage ": r2,
+        "R3 - Hub charging         ": r3,
+        "R4 - Medical access       ": r4,
     }
 
     for name, errs in rules.items():

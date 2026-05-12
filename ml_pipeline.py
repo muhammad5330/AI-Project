@@ -263,6 +263,7 @@ def forecast_grid_demand(rf_model, feature_cols, grid: list):
                 "hour":       9,
                 "day":        1,
                 "month":      6,
+                "year":       2012,   # Bike Sharing dataset spans 2011-2012
                 "season":     s,
                 "holiday":    0,
                 "workingday": 1,

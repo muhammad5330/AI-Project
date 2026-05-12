@@ -50,6 +50,7 @@ class Drone:
     route_index: int = 0               # next cell index to move to
     delivery_id: Optional[int] = None
     battery_drop_per_step: float = 3.5  # % consumed per step moved
+    had_anomaly: bool = False           # True if a critical fault was injected
 
     def __post_init__(self):
         self.position = self.hub
@@ -343,7 +344,7 @@ def run_simulation(
 
         # Steps 1-3 : Initialisation ─────────────────────────
         if step == 1:
-            log.log(step, "Layout validation passed. (Module 1 – CSP)")
+            log.log(step, "Layout validation passed. (Module 1 - CSP)")
 
         elif step == 2:
             log.log(step, "Grid visualisation ready (10x10 city map rendered).")
@@ -354,8 +355,10 @@ def run_simulation(
             )
             n_light = sum(1 for d in drones if d.drone_type == "Light")
             n_heavy = sum(1 for d in drones if d.drone_type == "Heavy")
-            log.log(step, f"Fleet selected: {n_light} light drones, "
-                          f"{n_heavy} heavy drones -> {fleet_str}")
+            l_word = "drone" if n_light == 1 else "drones"
+            h_word = "drone" if n_heavy == 1 else "drones"
+            log.log(step, f"Fleet selected: {n_light} light {l_word}, "
+                          f"{n_heavy} heavy {h_word} -> {fleet_str}")
 
         # Steps 4-6 : Assign deliveries ──────────────────────
         elif step == 4:
@@ -399,13 +402,15 @@ def run_simulation(
         elif step in (16, 17):
             handle_disruptions(drones, deliveries, grid, log, step)
             advance_drones(drones, deliveries, grid, log, step)
+            _log_positions(drones, log, step)
 
         # Step 18 : Anomaly injection ─────────────────────────
         elif step == ANOMALY_STEP:
             anom = next((d for d in drones if d.drone_id == ANOMALY_DRONE), None)
             if anom and anom.status not in ("Idle",):
-                anom.battery = max(0.0, anom.battery - 40.0)
-                anom.status  = "Anomaly"
+                anom.battery     = max(0.0, anom.battery - 40.0)
+                anom.status      = "Anomaly"
+                anom.had_anomaly = True
                 log.log(step, f"CRITICAL: Battery anomaly detected for {anom.drone_id} "
                               f"at {anom.position} (battery={anom.battery:.1f}%)")
                 d = next((dl for dl in deliveries
